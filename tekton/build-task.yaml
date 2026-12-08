@@ -1,0 +1,43 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: clone-and-build
+  namespace: demo-cicd
+spec:
+  params:
+  - name: git-url
+    type: string
+  - name: git-revision
+    type: string
+    default: main
+  - name: image
+    type: string
+  workspaces:
+  - name: source
+  steps:
+  # Step 1: Clone then Checkout
+  - name: clone
+    image: alpine/git
+    workingDir: $(workspaces.source.path)
+    securityContext:
+      runAsUser: 0
+    script: |
+      #!/bin/sh
+      set -e
+      git config --global --add safe.directory $(workspaces.source.path)
+      # 1. Clone the repository normally
+      git clone $(params.git-url) .
+      # 2. Checkout the specific commit hash or branch
+      git checkout $(params.git-revision)
+  # Step 2: Build and Push (Unchanged)
+  - name: build-and-push
+    image: quay.io/buildah/stable:latest
+    workingDir: $(workspaces.source.path)
+    securityContext:
+      privileged: true
+      runAsUser: 0
+    script: |
+      #!/usr/bin/env bash
+      set -e
+      buildah --storage-driver=vfs bud --tls-verify=false --no-cache -t $(params.image) .
+      buildah --storage-driver=vfs push --tls-verify=false $(params.image)

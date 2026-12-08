@@ -1,0 +1,41 @@
+variables:
+  KUBECONFIG: "" 
+
+stages:
+  - build-and-deploy
+
+trigger-openshift-pipeline:
+  stage: build-and-deploy
+  tags:
+    - openshift-local
+  image: quay.io/openshift/origin-cli:latest
+  script:
+    - echo "Triggering OpenShift PipelineRun..."
+    - |
+      cat <<EOF | oc create -f -
+      apiVersion: tekton.dev/v1beta1
+      kind: PipelineRun
+      metadata:
+        generateName: gitlab-triggered-
+        namespace: demo-cicd
+      spec:
+        pipelineRef:
+          name: app-ci-cd
+        serviceAccountName: pipeline-sa
+        podTemplate:
+          securityContext:
+            runAsUser: 0
+        workspaces:
+        - name: shared-workspace
+          emptyDir: {}
+        params:
+        - name: git-url
+          value: "$CI_PROJECT_URL.git"
+        - name: git-revision
+          value: "$CI_COMMIT_SHA"
+        - name: image
+          value: "image-registry.openshift-image-registry.svc:5000/demo-app/myapp:$CI_COMMIT_SHORT_SHA"
+      EOF
+    - echo "Pipeline triggered successfully!"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"

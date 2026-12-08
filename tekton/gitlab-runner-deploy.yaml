@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab-runner
+  namespace: demo-cicd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitlab-runner
+  template:
+    metadata:
+      labels:
+        app: gitlab-runner
+    spec:
+      serviceAccountName: gitlab-runner-sa
+      containers:
+      - name: runner
+        image: docker.io/gitlab/gitlab-runner:alpine
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            echo "Registering runner..."
+            gitlab-runner register \
+              --config /etc/gitlab-runner/config.toml \
+              --non-interactive \
+              --url "https://gitlab.com/" \
+              --token "$RUNNER_TOKEN" \
+              --executor "kubernetes" \
+              --kubernetes-namespace "demo-cicd" \
+              --kubernetes-service-account "gitlab-runner-sa"
+              --env "HOME=/tmp"
+            
+            echo "Starting runner..."
+            gitlab-runner run --config /etc/gitlab-runner/config.toml
+        env:
+        - name: RUNNER_TOKEN
+          value: "glrt-DHg5Ebu9CKrYPqGIctsUT2M6MQpvOjEKcDoxYnowNmQKdDozCnU6NWNuYWgc.01.1o1grn0qk" # <-- paste your token here!
+        - name: HOME
+          value: "/tmp"
+        volumeMounts:
+        - name: config
+          mountPath: /etc/gitlab-runner
+      volumes:
+      - name: config
+        emptyDir: {}

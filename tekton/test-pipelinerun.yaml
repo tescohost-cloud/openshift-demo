@@ -1,0 +1,20 @@
+apiVersion: tekton.dev/v1beta1
+kind: PipelineRun
+metadata:
+  generateName: app-ci-cd-run
+  namespace: demo-cicd
+spec:
+  pipelineRef:
+    name: app-ci-cd
+  serviceAccountName: pipeline-sa
+  podTemplate:
+    securityContext:
+      runAsUser: 0 
+  workspaces:
+  - name: shared-workspace
+    emptyDir: {}
+  params:
+  - name: git-url
+    value: "https://gitlab.com/mkbn/openshift-demo.git"
+  - name: image
+    value: "image-registry.openshift-image-registry.svc:5000/demo-app/myapp"

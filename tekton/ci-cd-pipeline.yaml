@@ -1,0 +1,55 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: app-ci-cd
+  namespace: demo-cicd
+spec:
+  params:
+  - name: git-url
+    type: string
+  - name: git-revision
+    type: string
+    default: main
+  - name: image
+    type: string
+  workspaces:
+  - name: shared-workspace
+  tasks: 
+  # 1. Clone & Build (Unified)
+  - name: build-from-source
+    taskRef:
+      name: clone-and-build
+    workspaces:
+    - name: source
+      workspace: shared-workspace
+    params:
+    - name: git-url
+      value: $(params.git-url)
+    - name: git-revision
+      value: $(params.git-revision)
+    - name: image
+      value: $(params.image)
+  # 2. Deploy to demo-app
+  - name: deploy-app
+    taskRef:
+      resolver: hub
+      params:
+      - name: catalog
+        value: tekton-catalog-tasks
+      - name: type
+        value: artifact
+      - name: kind
+        value: task
+      - name: name
+        value: openshift-client
+      - name: version
+        value: "0.2"
+    runAfter: [build-from-source]
+    params:
+    - name: SCRIPT
+      value: |
+        #!/usr/bin/env bash
+        set -e
+        echo "Updating deployment to use newly built image: $(params.image)"
+        oc set image deployment/myapp myapp=$(params.image) -n demo-app
+        oc rollout status deployment/myapp -n demo-app --timeout=5m

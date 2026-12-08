@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pipeline-sa
+  namespace: demo-cicd
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-builder-binding
+  namespace: demo-app
+subjects:
+- kind: ServiceAccount
+  name: pipeline-sa
+  namespace: demo-cicd
+roleRef:
+  kind: ClusterRole
+  name: system:image-builder
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-deployer-binding
+  namespace: demo-app
+subjects:
+- kind: ServiceAccount
+  name: pipeline-sa
+  namespace: demo-cicd
+roleRef:
+  kind: ClusterRole
+  name: edit
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pipeline-image-puller
+  namespace: demo-app
+subjects:
+- kind: ServiceAccount
+  name: pipeline-sa
+  namespace: demo-cicd
+roleRef:
+  kind: ClusterRole
+  name: system:image-puller
+  apiGroup: rbac.authorization.k8s.io
